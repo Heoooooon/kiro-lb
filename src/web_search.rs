@@ -37,9 +37,11 @@ pub async fn call_mcp(
         .shared
         .post(format!("{}/mcp", auth.q_host))
         .timeout(std::time::Duration::from_secs(60))
-        .header("Authorization", format!("Bearer {token}"))
-        .header("x-amzn-codewhisperer-optout", "false")
         .json(&body);
+    // runtime.*.kiro.dev/mcp answers 403 AccessDeniedException without the Kiro CLI user agent.
+    for (name, value) in crate::utils::management_headers(&token, None, crate::utils::RUNTIME_API) {
+        req = req.header(name, value);
+    }
     if let Some(arn) = auth.request_profile_arn() {
         req = req.header("x-amzn-kiro-profile-arn", arn);
     }
@@ -51,7 +53,13 @@ pub async fn call_mcp(
         }
     };
     if !resp.status().is_success() {
-        tracing::error!("MCP API error: {}", resp.status());
+        let kind = resp
+            .headers()
+            .get("x-amzn-errortype")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.split(':').next())
+            .unwrap_or("-");
+        tracing::error!("MCP API error: {} ({kind})", resp.status());
         return None;
     }
     let v: Value = resp.json().await.ok()?;

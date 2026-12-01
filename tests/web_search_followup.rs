@@ -66,12 +66,25 @@ async fn mcp_server() -> String {
                         }
                     }
                 }
-                let inner =
-                    json!({"results": [{"title": "t", "url": "https://e.x", "snippet": "s"}]})
-                        .to_string();
-                let body = json!({"jsonrpc": "2.0", "result": {"content": [{"type": "text", "text": inner}]}}).to_string();
+                // Like runtime.*.kiro.dev/mcp, refuse callers without the Kiro CLI user agent.
+                let cli_client = String::from_utf8_lossy(&buf).lines().any(|l| {
+                    l.split_once(':').is_some_and(|(k, v)| {
+                        k.eq_ignore_ascii_case("user-agent") && v.contains("app/AmazonQ-For-CLI")
+                    })
+                });
+                let (status, body) = if cli_client {
+                    let inner =
+                        json!({"results": [{"title": "t", "url": "https://e.x", "snippet": "s"}]})
+                            .to_string();
+                    ("200 OK", json!({"jsonrpc": "2.0", "result": {"content": [{"type": "text", "text": inner}]}}).to_string())
+                } else {
+                    (
+                        "403 Forbidden",
+                        json!({"message": "User is not authorized to make this call."}).to_string(),
+                    )
+                };
                 let resp = format!(
-                    "HTTP/1.1 200 OK\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
+                    "HTTP/1.1 {status}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{body}",
                     body.len()
                 );
                 let _ = sock.write_all(resp.as_bytes()).await;

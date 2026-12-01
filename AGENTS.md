@@ -221,7 +221,10 @@ kiro-lb/
   `aws-sdk-rust` user agents, `origin: KIRO_CLI`, the
   `AmazonCodeWhispererStreamingService` target, HTTP/1.1 with no ALPN, and no
   machine id, client attribution, `agentMode`, `agentContinuationId` or
-  `rootConversationId`. Auth calls send `User-Agent: Kiro-CLI`. The IDE 1.4.62
+  `rootConversationId`. Auth calls send `User-Agent: Kiro-CLI`. The MCP
+  `web_search` call sends the same CLI headers: `runtime.*.kiro.dev/mcp`
+  answers 403 AccessDeniedException without that user agent (2026-12-01).
+  The IDE 1.4.62
   and CLI `--v3` (KAS) chat through `/v1/responses` instead, so no IDE identity
   matches `GenerateAssistantResponse` any more. Remaining divergence: rustls
   with ring offers no `X25519MLKEM768`, which needs the aws-lc provider.
